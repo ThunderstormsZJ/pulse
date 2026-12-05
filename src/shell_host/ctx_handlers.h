@@ -63,6 +63,11 @@ struct CtxHandlerSlot {
     std::wstring send_to_title;
     std::vector<std::wstring> default_menu_verbs; // see CtxHandlerDesc
     bool default_menu_only = false;
+    // The sync-root label for this selection (empty outside a Cloud Files
+    // root). The default Shell menu also carries the provider's own
+    // cloud-files submenu; no enumerated registry handler supplies it, so
+    // this lets that one flyout through the default-menu filter.
+    std::wstring cloud_provider_label;
     // Destinations in the SendTo folder. Explorer's 发送到 lists them from
     // posted messages, so collection pumps until the flyout holds them all.
     int send_to_expected = 0;

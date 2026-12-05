@@ -67,6 +67,12 @@ bool IsUnderCloudFilesRoot(const std::wstring& path);
 void PublishCloudRootLabels(const std::vector<CloudRoot>& roots);
 std::wstring CloudRootLabelFor(const std::wstring& path);
 
+// Reads SyncRootManager for |path| and returns the sync root's display label
+// (for example "飞牛同步 - Photo"), empty outside a Cloud Files root. Used by
+// the Shell host to tell the provider's own cloud-files submenu apart from the
+// unrelated submenus the default Shell menu also builds.
+std::wstring CloudProviderLabelForPath(const std::wstring& path);
+
 // "S-1-5-21-..." of the process token, empty on failure.
 std::wstring CurrentUserSidString();
 

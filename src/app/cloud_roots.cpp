@@ -304,6 +304,24 @@ std::wstring CloudRootLabelFor(const std::wstring& raw) {
     return best ? best->second : std::wstring();
 }
 
+std::wstring CloudProviderLabelForPath(const std::wstring& raw) {
+    const std::wstring path = NormalizeCloudRootPath(raw);
+    if (path.empty()) return {};
+    std::wstring best_path;
+    std::wstring label;
+    for (const auto& root : ReadSyncRootCloudRoots(CloudRegistry::System())) {
+        const std::wstring& root_path = root.path;
+        if (root_path.empty() || root_path.size() > path.size()) continue;
+        if (_wcsnicmp(path.c_str(), root_path.c_str(), root_path.size()) != 0) continue;
+        if (path.size() != root_path.size() && path[root_path.size()] != L'\\') continue;
+        if (root_path.size() >= best_path.size()) {
+            best_path = root_path;
+            label = root.label;
+        }
+    }
+    return label;
+}
+
 std::wstring CurrentUserSidString() {
     HANDLE token = nullptr;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return {};

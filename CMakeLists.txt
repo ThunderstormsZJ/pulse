@@ -146,9 +146,9 @@ endif()
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/generated")
 configure_file(cmake/pulse_version.h.in generated/pulse_version.h @ONLY)
 
-set(PULSE_DEFAULT_UPDATE_MANIFEST "https://github.com/jimmgreen/pulse/releases/latest/download/update-manifest.json")
+set(PULSE_DEFAULT_UPDATE_MANIFEST "https://github.com/ThunderstormsZJ/pulse/releases/latest/download/update-manifest.json")
 if(PULSE_WIN81_CANDIDATE)
-    set(PULSE_DEFAULT_UPDATE_MANIFEST "https://github.com/jimmgreen/pulse/releases/latest/download/update-manifest-win81.json")
+    set(PULSE_DEFAULT_UPDATE_MANIFEST "https://github.com/ThunderstormsZJ/pulse/releases/latest/download/update-manifest-win81.json")
 endif()
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/update-public-key.txt" PULSE_DEFAULT_UPDATE_PUBLIC_KEY LIMIT_COUNT 1)
 set(PULSE_UPDATE_MANIFEST_URL "${PULSE_DEFAULT_UPDATE_MANIFEST}" CACHE STRING
@@ -1010,7 +1010,7 @@ target_link_libraries(pulse_elevated_session_test PRIVATE ole32 shell32 advapi32
 add_dependencies(pulse_elevated_session_test pulse_elevated_test_host)
 
 file(GLOB_RECURSE PULSE_SHELL_SOURCES CONFIGURE_DEPENDS src/shell_host/*.cpp)
-list(APPEND PULSE_SHELL_SOURCES src/common/menu_icon.cpp)
+list(APPEND PULSE_SHELL_SOURCES src/common/menu_icon.cpp src/app/cloud_roots.cpp)
 if(PULSE_SHELL_SOURCES)
     add_executable(pulse_shell WIN32 ${PULSE_SHELL_SOURCES})
 target_link_libraries(pulse_shell PRIVATE ole32 oleaut32 shell32 uuid advapi32 shlwapi version pulse_crash_reporter)
@@ -1182,7 +1182,7 @@ add_dependencies(pulse_start_pin_menu_test pulse_shell)
 # Explorer parity diagnosis: native menu vs Pulse pipeline on the real machine.
 add_executable(pulse_ctx_parity_probe src/bench/ctx_parity_probe.cpp
     src/shell_host/isolated_start_pin.cpp
-    src/shell_host/ctx_handlers.cpp src/shell_host/packaged_ctx_handlers.cpp src/app/shell_verbs.cpp src/common/menu_icon.cpp
+    src/shell_host/ctx_handlers.cpp src/shell_host/packaged_ctx_handlers.cpp src/app/shell_verbs.cpp src/app/cloud_roots.cpp src/common/menu_icon.cpp
     src/app/context_menu_controller.cpp src/app/ctx_layout_cache.cpp src/app/context_menu_prefs.cpp
     src/app/builtin_menu_items.cpp src/bench/localization_test.rc)
 # The localized string table: registry verbs without a label (print, runas,
@@ -1554,7 +1554,7 @@ set(PULSE_CONTENT_PACK_CATALOG "${CMAKE_BINARY_DIR}/generated/content_pack_catal
 add_custom_command(OUTPUT "${PULSE_CONTENT_PACK_CATALOG}"
     COMMAND pulse_pack_catalog --key content --symbol Content --version "${PULSE_VERSION}"
         --channel "${PULSE_CONTENT_PACK_CHANNEL}"
-        --base-url "https://github.com/jimmgreen/pulse/releases/download/v${PULSE_VERSION}/"
+        --base-url "https://github.com/ThunderstormsZJ/pulse/releases/download/v${PULSE_VERSION}/"
         --out-dir "${PULSE_CONTENT_PACK_DIR}" --header "${PULSE_CONTENT_PACK_CATALOG}"
         "$<TARGET_FILE:pulse_content>" "$<TARGET_FILE:pulse_document>"
     DEPENDS pulse_pack_catalog pulse_content pulse_document
@@ -1583,7 +1583,7 @@ set(PULSE_AI_PACK_CATALOG "${CMAKE_BINARY_DIR}/generated/ai_pack_catalog.h")
 add_custom_command(OUTPUT "${PULSE_AI_PACK_CATALOG}"
     COMMAND pulse_pack_catalog --key ai --symbol Ai --version "${PULSE_VERSION}"
         --channel "${PULSE_CONTENT_PACK_CHANNEL}"
-        --base-url "https://github.com/jimmgreen/pulse/releases/download/v${PULSE_VERSION}/"
+        --base-url "https://github.com/ThunderstormsZJ/pulse/releases/download/v${PULSE_VERSION}/"
         --out-dir "${PULSE_AI_PACK_DIR}" --header "${PULSE_AI_PACK_CATALOG}"
         "$<TARGET_FILE:pulse_ai>"
     DEPENDS pulse_pack_catalog pulse_ai "$<TARGET_FILE:pulse_ai>"

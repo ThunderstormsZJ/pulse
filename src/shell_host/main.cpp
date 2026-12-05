@@ -24,6 +24,7 @@
 #include "../common/shell_id.h"
 #include "../common/recycle_index.h"
 #include "../common/crash_reporter.h"
+#include "../app/cloud_roots.h"
 #include <windows.h>
 #include <ocidl.h>
 #include <shellapi.h>
@@ -1498,6 +1499,7 @@ struct CtxSessionData {
     bool extended = false;
     bool background = false;
     std::vector<std::wstring> paths;
+    std::wstring cloud_provider_label;
     std::vector<std::wstring> disabled_clsids;
 };
 
@@ -1587,9 +1589,11 @@ UINT QueryContextMenuFlags(const CtxSessionData& d) {
 // collection so fallback and worker paths cannot drift.
 void CollectCtxItems(IContextMenu* menu, IContextMenu2* menu2, HMENU hmenu,
                      bool background, std::vector<CtxItemOut>& out,
+                     const std::wstring& cloud_provider_label,
                      bool shell_namespace = false) {
     pulse::shell::CtxHandlerSlot slot;
     slot.shell_namespace = shell_namespace;
+    slot.cloud_provider_label = cloud_provider_label;
     slot.menu = menu;
     slot.menu2 = menu2;
     slot.hmenu = hmenu;
@@ -1691,7 +1695,7 @@ HRESULT BuildCtxMenu(const CtxSessionData& d, IContextMenu** out_menu, HMENU* ou
     if (phone_items) LogShellMenuRows(menu, hmenu);
     IContextMenu2* menu2 = nullptr;
     menu->QueryInterface(IID_PPV_ARGS(&menu2));
-    CollectCtxItems(menu, menu2, hmenu, d.background, items, phone_items);
+    CollectCtxItems(menu, menu2, hmenu, d.background, items, d.cloud_provider_label, phone_items);
     if (phone_items) {
         wchar_t kept[64];
         swprintf_s(kept, L"phone ctx: %zu rows passed to the app", items.size());
@@ -1813,6 +1817,7 @@ struct HandlerWorker {
     uint32_t session_id = 0;
     pulse::shell::CtxHandlerDesc desc;
     std::vector<std::wstring> paths;
+    std::wstring cloud_provider_label;
     bool background = false;
     HWND owner = nullptr;
     UINT id_first = 0;
@@ -1887,10 +1892,12 @@ DWORD HandlerWorkerThreadImpl(LPVOID param) {
         ContextDiagnostic(w->session_id, L"handler=" + DiagnosticText(w->desc.clsid_text) +
             L" hr=" + std::to_wstring(static_cast<unsigned long>(hr)));
         DiagnosticRawRows(w->session_id, w->slot.hmenu, w->desc.clsid_text);
-        if (SUCCEEDED(hr) && w->slot.menu)
+        if (SUCCEEDED(hr) && w->slot.menu) {
+            w->slot.cloud_provider_label = w->cloud_provider_label;
             pulse::shell::CollectHandlerItems(w->slot, w->background, w->items);
-        else
+        } else {
             pulse::shell::ReleaseHandlerSlot(w->slot);
+        }
     }
     ContextDiagnostic(w->session_id, L"worker completed handler=" + DiagnosticText(w->desc.clsid_text) +
         L" phase=" + std::to_wstring(w->phase.load()) + L" rows=" + std::to_wstring(w->items.size()));
@@ -2154,6 +2161,7 @@ DWORD CtxSessionThreadImpl(LPVOID param, const CtxSessionApi& api = {}) {
         worker->session_id = sid;
         worker->desc = handler;
         worker->paths = data->paths;
+        worker->cloud_provider_label = data->cloud_provider_label;
         worker->background = data->background;
         worker->owner = data->owner;
         worker->id_first = kCtxIdFirst;
@@ -2532,6 +2540,7 @@ void StartCtxSession(uint32_t session_id, const uint8_t* payload, size_t size) {
         return;
     }
     r.TryStringArray(data->disabled_clsids);
+    data->cloud_provider_label = pulse::app::CloudProviderLabelForPath(data->paths.front());
     data->owner = reinterpret_cast<HWND>(static_cast<uintptr_t>(owner));
     data->extended = (flags & CTXF_EXTENDED) != 0;
     data->background = (flags & CTXF_BACKGROUND) != 0;

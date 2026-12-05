@@ -356,7 +356,8 @@ private:
 
 std::vector<pulse::shell::CtxItemOut> CollectScripted(
     ScriptedMenu& menu, const wchar_t* send_to_title = nullptr, int send_to_expected = 0,
-    std::vector<std::wstring> default_menu_verbs = {}, bool default_menu_only = false) {
+    std::vector<std::wstring> default_menu_verbs = {}, bool default_menu_only = false,
+    const wchar_t* cloud_provider_label = nullptr) {
     pulse::shell::CtxHandlerSlot slot;
     slot.menu = &menu;
     slot.menu2 = &menu;
@@ -366,6 +367,7 @@ std::vector<pulse::shell::CtxItemOut> CollectScripted(
     slot.id_last = 355;
     if (send_to_title) slot.send_to_title = send_to_title;
     slot.send_to_expected = send_to_expected;
+    if (cloud_provider_label) slot.cloud_provider_label = cloud_provider_label;
     slot.default_menu_verbs = std::move(default_menu_verbs);
     slot.default_menu_only = default_menu_only;
     menu.QueryContextMenu(slot.hmenu, 0, slot.id_first, slot.id_last, CMF_NORMAL);
@@ -711,6 +713,41 @@ void TestNativeSendToMerge() {
     const auto alone = pulse::shell::MergeNativeSendTo({}, slot);
     Check(alone.size() == slot.size() && alone[1].verb == L"sendto",
           "native send-to merge: without a native list the slot is unchanged");
+}
+
+void TestCloudProviderFlyout() {
+    // A Cloud Files provider (飞牛同步, OneDrive) adds its own flyout to the
+    // default Shell menu; no enumerated registry handler supplies it. The
+    // SendTo slot must keep it when its title is the selection's sync root.
+    constexpr const wchar_t* kLabel = L"飞牛同步 - Photo";
+    ScriptedMenu menu;
+    menu.rows = {{L"飞牛同步",
+                  L"{3F8A7B2C-9D4E-5F6A-B1C2-D3E4F5A6B7C8}", true}};
+    menu.flyout_rows = {{L"释放空间", L""},
+                        {L"始终存储本地", L""}};
+    const auto items = CollectScripted(menu, L"Send to", 0, {}, false, kLabel);
+    Check(items.size() == 3 && items[0].has_children && !items[0].child &&
+              items[0].text == L"飞牛同步" &&
+              items[0].verb == L"{3F8A7B2C-9D4E-5F6A-B1C2-D3E4F5A6B7C8}" &&
+              items[1].child && items[1].text == L"释放空间",
+          "cloud provider flyout survives the default-menu filter");
+
+    ScriptedMenu other;
+    other.rows = {{L"飞牛同步", L"", true}};
+    other.flyout_rows = {{L"释放空间", L""}};
+    Check(CollectScripted(other, L"Send to", 0, {}, false, L"OneDrive").empty() &&
+              CollectScripted(other, L"Send to").empty(),
+          "an unrelated flyout is still dropped from the default menu");
+
+    // The provider header is not a 发送到 destination: the native-send-to
+    // merge must keep the whole flyout in the slot's own rows.
+    const std::vector<pulse::shell::CtxItemOut> native = {
+        Row(L"Send to", false, L"sendto", true), Row(L"Zip", true)};
+    std::vector<std::wstring> slot_only;
+    const auto merged = pulse::shell::MergeNativeSendTo(native, items, &slot_only);
+    Check(merged.size() == 3 && merged[0].has_children && merged[0].text == L"飞牛同步" &&
+              merged[1].child && merged[2].child && slot_only.empty(),
+          "native send-to merge leaves the cloud provider flyout alone");
 }
 
 void TestSendToDropKeys() {
@@ -1097,6 +1134,7 @@ int wmain(int argc, wchar_t** argv) {
     TestMultiVerbExplorerCommandSharingClsid();
     TestNativeSendToItems();
     TestNativeSendToMerge();
+    TestCloudProviderFlyout();
     TestSendToDropKeys();
     TestNativeSendToLive();
     TestNativeSendToDrop();

@@ -28,6 +28,7 @@
 #include <fstream>
 #include "../shell_host/isolated_start_pin.h"
 #include "../app/shell_verbs.h"
+#include "../app/cloud_roots.h"
 #include "../ipc/ctx_menu_util.h"
 #include "../app/context_menu_controller.h"
 #include "../app/context_menu_prefs.h"
@@ -328,6 +329,7 @@ DWORD WINAPI WorkerThread(LPVOID param) {
             worker->hr = pulse::shell::QueryOneHandler(worker->desc, bind, nullptr, worker->first,
                                                        worker->last, worker->flags, slot);
             if (SUCCEEDED(worker->hr) && slot.menu) {
+                slot.cloud_provider_label = pulse::app::CloudProviderLabelForPath(worker->path);
                 pulse::shell::CollectHandlerItems(slot, false, worker->kept);
                 worker->total_ms = GetTickCount64() - started;
                 Walk(slot.menu, slot.hmenu, worker->first, 0, worker->desc.name, worker->full);

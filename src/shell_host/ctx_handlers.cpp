@@ -401,6 +401,26 @@ std::wstring CtxVerbOf(IContextMenu* menu, UINT id, UINT id_first) {
     return {};
 }
 
+// The provider's cloud-files submenu uses its short name ("飞牛同步"), while
+// the sync root's label may add the task/account ("飞牛同步 - Photo"). Only a
+// separator boundary counts, so a different product sharing a prefix does not
+// claim an unrelated submenu.
+bool IsCloudProviderMenuTitle(const std::wstring& title, const std::wstring& label) {
+    if (title.empty() || label.size() < title.size()) return false;
+    if (_wcsnicmp(title.c_str(), label.c_str(), title.size()) != 0) return false;
+    if (label.size() == title.size()) return true;
+    switch (label[title.size()]) {
+    case L' ':
+    case L'-':
+    case L'·': // ·
+    case L'(':
+    case L'（': // （
+        return true;
+    default:
+        return false;
+    }
+}
+
 // Visible row text; the raw label's access key ("&X") goes to *mnemonic.
 std::wstring MenuItemText(HMENU menu, UINT pos, wchar_t* mnemonic = nullptr) {
     if (mnemonic) *mnemonic = 0;
@@ -1166,12 +1186,20 @@ void CollectHandlerItems(const CtxHandlerSlot& slot, bool background,
             (title == slot.send_to_title ||
              (mii.hSubMenu &&
               pulse::ipc::ToLowerVerb(CtxVerbOf(slot.menu, mii.wID, slot.id_first)) == L"sendto"));
-        if (!slot.send_to_title.empty() && !default_extra && !send_to_row) continue;
+        // The cloud provider's own flyout (释放空间 / 始终存储本地) is built only
+        // by the default Shell menu; keep that one through the same filter.
+        const bool cloud_provider_row = mii.hSubMenu && !slot.send_to_title.empty() &&
+            IsCloudProviderMenuTitle(title, slot.cloud_provider_label);
+        if (!slot.send_to_title.empty() && !default_extra && !send_to_row && !cloud_provider_row)
+            continue;
         // A drive's menu has no 发送到; its slot only feeds the default extras.
         if (slot.default_menu_only && !default_extra) continue;
         if (mii.hSubMenu) {
-            const std::wstring parent_verb = slot.send_to_title.empty()
-                ? CtxVerbOf(slot.menu, mii.wID, slot.id_first) : L"sendto";
+            // The provider flyout shares the default menu but is not 发送到;
+            // keeping its own verb keeps it out of MergeNativeSendTo's slot.
+            const std::wstring parent_verb =
+                (!slot.send_to_title.empty() && !cloud_provider_row)
+                    ? L"sendto" : CtxVerbOf(slot.menu, mii.wID, slot.id_first);
             const bool open_with = slot.send_to_title.empty() &&
                                    IsOpenWithSubmenuVerb(parent_verb);
             if (!open_with && IsBuiltinContextVerb(parent_verb, background)) continue;
@@ -1181,8 +1209,9 @@ void CollectHandlerItems(const CtxHandlerSlot& slot, bool background,
             // the default menu, so slower flyouts above it could use up the
             // shared budget and leave it empty (#77). It gets its own, and so
             // does 打开方式, which also enumerates its apps on first open.
-            const bool send_to = !slot.send_to_title.empty() ||
-                                 pulse::ipc::ToLowerVerb(parent_verb) == L"sendto";
+            const bool send_to = !cloud_provider_row &&
+                                 (!slot.send_to_title.empty() ||
+                                  pulse::ipc::ToLowerVerb(parent_verb) == L"sendto");
             const ULONGLONG now = GetTickCount64();
             const ULONGLONG flyout_deadline = (send_to || open_with)
                 ? now + kNestedFlyoutBudgetMs

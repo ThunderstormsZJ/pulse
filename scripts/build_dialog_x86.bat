@@ -20,7 +20,7 @@ set /p PULSE_UPDATE_KEY=<"%CD%\cmake\update-public-key.txt"
 cmake -S . -B "%PULSE_X86_DIR%" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
     -DPULSE_PDFIUM_ROOT="%PULSE_PDFIUM_X86_ROOT%" -DPULSE_WITH_LUMATEXT=OFF -DLUMATEXT_SOURCE_DIR= ^
     -DPULSE_WITH_SELFTEST=OFF -DPULSE_WITH_TEST_HOOKS=OFF -DPULSE_RELEASE_SYMBOLS=OFF ^
-    -DPULSE_UPDATE_MANIFEST_URL="https://github.com/jimmgreen/pulse/releases/latest/download/update-manifest.json" ^
+    -DPULSE_UPDATE_MANIFEST_URL="https://github.com/ThunderstormsZJ/pulse/releases/latest/download/update-manifest.json" ^
     -DPULSE_UPDATE_PUBLIC_KEY_HEX=%PULSE_UPDATE_KEY% || exit /b 1
 
 :build
