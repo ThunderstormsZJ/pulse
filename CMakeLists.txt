@@ -630,10 +630,12 @@ if(PULSE_RUST AND MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)
             VERBATIM)
         add_custom_target(pulse_native_cargo DEPENDS "${_pulse_native_lib}")
         add_library(pulse_native STATIC IMPORTED GLOBAL)
-        # Link line from `cargo rustc -- --print native-static-libs`.
+        # Link line from `cargo rustc -- --print native-static-libs`, plus
+        # Synchronization.lib for std's WaitOnAddress/WakeByAddress calls
+        # (Windows 8+; rustc's list does not include it on newer std).
         set_target_properties(pulse_native PROPERTIES
             IMPORTED_LOCATION "${_pulse_native_lib}"
-            INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp")
+            INTERFACE_LINK_LIBRARIES "kernel32;ntdll;userenv;ws2_32;dbghelp;Synchronization")
         # Per crate: its header and PULSE_HAS_RUST_<NAME>=1. A target that links
         # one also needs add_dependencies(<target> pulse_native_cargo).
         foreach(_crate hash archive)
