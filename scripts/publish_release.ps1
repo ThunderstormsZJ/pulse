@@ -6,6 +6,16 @@ if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release version' }
 $tag = "v$version"
 $repository = 'ThunderstormsZJ/pulse'
 $base = "https://github.com/$repository/releases/download/$tag"
+# Preview packs (ffmpeg / images / raw) are independent, separately versioned
+# releases. A fork that publishes installers elsewhere keeps the catalog's
+# original pack host, so those packs must not be staged into this release.
+$catalogRepository = ''
+$catalogFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'src/app/pack_catalog_generated.h'
+if (Test-Path -LiteralPath $catalogFile) {
+    $catalogText = Get-Content -LiteralPath $catalogFile -Raw
+    $catalogUrl = [regex]::Match($catalogText, 'https://github\.com/([^/]+/[^/]+)/releases/download/')
+    if ($catalogUrl.Success) { $catalogRepository = $catalogUrl.Groups[1].Value }
+}
 $normal = "PulseSetup-$version.exe"
 $win81 = "PulseSetup-$version-win81.exe"
 foreach ($file in @($normal, $win81)) {
@@ -122,9 +132,13 @@ foreach ($path in ($packAssets + $sdkReleaseAssets)) {
     $match = @($uploaded | Where-Object { $_.name -eq $item.Name -and $_.size -eq $item.Length })
     if ($match.Count -ne 1) { throw "Release asset missing after upload: $($item.Name)" }
 }
-$packArgs = @('--tag', $tag, '--repository', $repository, '--asset-directory', 'dist/preview-packs')
-if ($env:PULSE_PREVIEW_PACK_SOURCE_TAG) { $packArgs += @('--source-tag', $env:PULSE_PREVIEW_PACK_SOURCE_TAG) }
-& python "$PSScriptRoot/ensure_release_packs.py" @packArgs
-if ($LASTEXITCODE -ne 0) { throw 'Preview pack verification failed; release remains a draft' }
+if ($catalogRepository -and $catalogRepository -ne $repository) {
+    Write-Host "Preview packs stay on $catalogRepository; skipping pack staging for $repository."
+} else {
+    $packArgs = @('--tag', $tag, '--repository', $repository, '--asset-directory', 'dist/preview-packs')
+    if ($env:PULSE_PREVIEW_PACK_SOURCE_TAG) { $packArgs += @('--source-tag', $env:PULSE_PREVIEW_PACK_SOURCE_TAG) }
+    & python "$PSScriptRoot/ensure_release_packs.py" @packArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Preview pack verification failed; release remains a draft' }
+}
 & gh release edit $tag --repo $repository --draft=false --latest
 if ($LASTEXITCODE -ne 0) { throw 'Could not publish the release' }
