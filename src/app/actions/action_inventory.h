@@ -394,6 +394,7 @@ inline constexpr MenuCmdLink kMenuCmdLinks[] = {
     {CmdUnpinNetwork, {"net.place"}},
     {CmdCompressZip, {"file.zip"}},
     {CmdToggleFolderSizes, {"view.folder_sizes"}},
+    {CmdFolderLookBase, {"", "menu-only: 文件夹外观 flyout rows are applied by SetFolderLookOfSelection"}},
     {CmdStageToTray, {"tray.add"}},
     {CmdCloudKeep, {"cloud.keep"}},
     {CmdCloudFree, {"cloud.free"}},
