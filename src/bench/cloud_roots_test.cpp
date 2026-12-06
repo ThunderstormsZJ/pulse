@@ -281,6 +281,18 @@ int main() {
               CloudStateFromAttrs(pulse::fs::kAttrPinned) == CloudState::Pinned &&
               CloudStateFromAttrs(pulse::fs::kAttrPinned | pulse::fs::kAttrRecallOnDataAccess) == CloudState::Pinned,
           "cloud state from attributes");
+    using pulse::fs::CloudStateFromProviderState;
+    CloudState provider_state = CloudState::Local;
+    Check(CloudStateFromProviderState(pulse::fs::kProviderStateSparse, &provider_state) &&
+              provider_state == CloudState::Online &&
+              CloudStateFromProviderState(pulse::fs::kProviderStateInSync, &provider_state) &&
+              provider_state == CloudState::Local &&
+              CloudStateFromProviderState(pulse::fs::kProviderStatePinned, &provider_state) &&
+              provider_state == CloudState::Pinned &&
+              !CloudStateFromProviderState(0, &provider_state) &&
+              !CloudStateFromProviderState(4, &provider_state) &&
+              !CloudStateFromProviderState(7, &provider_state),
+          "cloud state from provider state (folders, transfers, errors)");
     Check(!IsUnderCloudFilesRoot(L"C:\\Users\\User\\OneDrive"), "nothing published yet");
     PublishCloudFilesRoots({L"C:\\Users\\User\\OneDrive\\", L"", L"D:\\"});
     Check(IsUnderCloudFilesRoot(L"C:\\Users\\User\\OneDrive") &&
@@ -326,6 +338,9 @@ int main() {
         Check(probe.Lookup(L"a", 1, t0) == CloudSync::Syncing && probe.Lookup(L"b", 1, t0) == CloudSync::Error &&
                   probe.Lookup(L"c", 1, t0) == CloudSync::Idle && probe.Revision() != r0 && probe.QueuedForTest() == 0,
               "probe: answers are cached and move the revision");
+        const auto info = probe.LookupInfo(L"c", 1, t0);
+        Check(info.known && info.sync == CloudSync::Idle && info.provider_state == 2,
+              "probe: raw provider state is exposed for content location");
         const ULONGLONG later = GetTickCount64() + CloudSyncProbe::kSyncingRecheckMs + 10;
         probe.Lookup(L"a", 1, later);
         probe.Lookup(L"b", 1, later);

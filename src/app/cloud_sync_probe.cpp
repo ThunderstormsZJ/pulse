@@ -69,8 +69,10 @@ CloudSyncProbe& CloudSyncProbe::Instance() {
 CloudSyncProbe::CloudSyncProbe(Query query, Mode mode)
     : query_(std::move(query)), mode_(mode) {}
 
-fs::CloudSync CloudSyncProbe::Lookup(const std::wstring& path, uint64_t modified, ULONGLONG now) {
-    if (path.empty()) return fs::CloudSync::Idle;
+CloudSyncInfo CloudSyncProbe::LookupInfo(const std::wstring& path, uint64_t modified,
+                                         ULONGLONG now) {
+    CloudSyncInfo result;
+    if (path.empty()) return result;
     std::lock_guard lock(mutex_);
     auto it = entries_.find(path);
     if (it == entries_.end()) {
@@ -82,7 +84,10 @@ fs::CloudSync CloudSyncProbe::Lookup(const std::wstring& path, uint64_t modified
         it = entries_.emplace(path, Entry{}).first;
         it->second.modified = modified;
         Enqueue(path, it->second);
-        return it->second.known ? it->second.state : fs::CloudSync::Idle;
+        result.sync = it->second.known ? it->second.state : fs::CloudSync::Idle;
+        result.provider_state = it->second.provider_state;
+        result.known = it->second.known;
+        return result;
     }
     Entry& entry = it->second;
     if (!entry.queued && (entry.modified != modified ||
@@ -90,7 +95,14 @@ fs::CloudSync CloudSyncProbe::Lookup(const std::wstring& path, uint64_t modified
         entry.modified = modified;
         Enqueue(path, entry);
     }
-    return entry.known ? entry.state : fs::CloudSync::Idle;
+    result.sync = entry.known ? entry.state : fs::CloudSync::Idle;
+    result.provider_state = entry.provider_state;
+    result.known = entry.known;
+    return result;
+}
+
+fs::CloudSync CloudSyncProbe::Lookup(const std::wstring& path, uint64_t modified, ULONGLONG now) {
+    return LookupInfo(path, modified, now).sync;
 }
 
 uint64_t CloudSyncProbe::Revision() const {
@@ -100,10 +112,13 @@ uint64_t CloudSyncProbe::Revision() const {
 
 void CloudSyncProbe::Enqueue(const std::wstring& path, Entry& entry) {
     if (mode_ == Mode::Inline) {
-        const fs::CloudSync state = fs::CloudSyncFromProviderState(query_(path));
-        if (!entry.known || entry.state != state) ++revision_;
+        const uint32_t provider_state = query_(path);
+        const fs::CloudSync state = fs::CloudSyncFromProviderState(provider_state);
+        if (!entry.known || entry.state != state || entry.provider_state != provider_state)
+            ++revision_;
         entry.known = true;
         entry.state = state;
+        entry.provider_state = provider_state;
         entry.checked = GetTickCount64();
         return;
     }
@@ -134,7 +149,7 @@ bool CloudSyncProbe::TakeOne(std::wstring& path, uint64_t& modified) {
     return false;
 }
 
-void CloudSyncProbe::Store(const std::wstring& path, uint64_t modified, fs::CloudSync state) {
+void CloudSyncProbe::Store(const std::wstring& path, uint64_t modified, uint32_t provider_state) {
     const auto it = entries_.find(path);
     if (it == entries_.end()) return;
     Entry& entry = it->second;
@@ -145,9 +160,12 @@ void CloudSyncProbe::Store(const std::wstring& path, uint64_t modified, fs::Clou
         Enqueue(path, entry);
         return;
     }
-    if (!entry.known || entry.state != state) ++revision_;
+    const fs::CloudSync state = fs::CloudSyncFromProviderState(provider_state);
+    if (!entry.known || entry.state != state || entry.provider_state != provider_state)
+        ++revision_;
     entry.known = true;
     entry.state = state;
+    entry.provider_state = provider_state;
 }
 
 void CloudSyncProbe::Worker() {
@@ -164,9 +182,9 @@ void CloudSyncProbe::Worker() {
             continue;
         }
         lock.unlock();
-        const fs::CloudSync state = fs::CloudSyncFromProviderState(query_(path));
+        const uint32_t provider_state = query_(path);
         lock.lock();
-        Store(path, modified, state);
+        Store(path, modified, provider_state);
     }
     lock.unlock();
     if (SUCCEEDED(com)) CoUninitialize();
@@ -179,9 +197,9 @@ size_t CloudSyncProbe::RunPendingForTest() {
     uint64_t modified = 0;
     while (TakeOne(path, modified)) {
         lock.unlock();
-        const fs::CloudSync state = fs::CloudSyncFromProviderState(query_(path));
+        const uint32_t provider_state = query_(path);
         lock.lock();
-        Store(path, modified, state);
+        Store(path, modified, provider_state);
         ++done;
     }
     return done;

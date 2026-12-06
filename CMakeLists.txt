@@ -1166,16 +1166,17 @@ add_executable(pulse_shell_recycle_test src/bench/shell_recycle_test.cpp src/ipc
 target_link_libraries(pulse_shell_recycle_test PRIVATE ole32 shell32 uuid shlwapi bcrypt pulse_localization)
 
 add_executable(pulse_ctx_handlers_test src/bench/ctx_handlers_test.cpp
-    src/shell_host/ctx_handlers.cpp src/shell_host/packaged_ctx_handlers.cpp)
+    src/shell_host/ctx_handlers.cpp src/shell_host/packaged_ctx_handlers.cpp
+    src/app/cloud_roots.cpp)
 target_sources(pulse_ctx_handlers_test PRIVATE src/common/menu_icon.cpp)
-target_link_libraries(pulse_ctx_handlers_test PRIVATE ole32 oleaut32 shell32 uuid shlwapi)
+target_link_libraries(pulse_ctx_handlers_test PRIVATE ole32 oleaut32 shell32 uuid shlwapi advapi32)
 
 add_executable(pulse_start_pin_menu_test src/bench/start_pin_menu_test.cpp src/ipc/shell_client.cpp)
 target_link_libraries(pulse_start_pin_menu_test PRIVATE ole32 shell32 uuid shlwapi bcrypt pulse_localization)
 
 add_executable(pulse_isolated_start_pin_test src/bench/isolated_start_pin_test.cpp
     src/shell_host/isolated_start_pin.cpp src/shell_host/ctx_handlers.cpp
-    src/shell_host/packaged_ctx_handlers.cpp)
+    src/shell_host/packaged_ctx_handlers.cpp src/app/cloud_roots.cpp)
 target_sources(pulse_isolated_start_pin_test PRIVATE src/common/menu_icon.cpp)
 target_link_libraries(pulse_isolated_start_pin_test PRIVATE ole32 shell32 uuid shlwapi advapi32)
 add_dependencies(pulse_isolated_start_pin_test pulse_shell)

@@ -36,9 +36,28 @@ constexpr CloudState CloudStateFromAttrs(DWORD attrs) noexcept {
 }
 
 // What the sync engine reports for an item (System.StorageProviderState,
-// STORAGEPROVIDERSTATE_* values). Only transfers and problems matter here;
-// where the content lives comes from the attributes above.
+// STORAGEPROVIDERSTATE_* values). Transfers and problems drive the badge; the
+// sparse / in-sync / pinned values also say where the content lives, which is
+// the only per-item answer for folders.
 enum class CloudSync : uint8_t { Idle, Syncing, Error };
+
+// STORAGEPROVIDERSTATE_* (propkey.h; the SDK enum does not name every value).
+// Sparse / in-sync / pinned are the engine's own answer to "where does this
+// item live". Folders are the reason to read it: their own attributes carry
+// no recall bits even when everything below them is online-only.
+inline constexpr uint32_t kProviderStateSparse = 1; // online-only
+inline constexpr uint32_t kProviderStateInSync = 2; // content on this device
+inline constexpr uint32_t kProviderStatePinned = 3; // always keep on this device
+
+// Maps the provider's location states; false for transfer/error/other states.
+constexpr bool CloudStateFromProviderState(uint32_t state, CloudState* out) noexcept {
+    switch (state) {
+    case kProviderStateSparse: *out = CloudState::Online; return true;
+    case kProviderStateInSync: *out = CloudState::Local; return true;
+    case kProviderStatePinned: *out = CloudState::Pinned; return true;
+    default: return false;
+    }
+}
 
 constexpr CloudSync CloudSyncFromProviderState(uint32_t state) noexcept {
     switch (state) {

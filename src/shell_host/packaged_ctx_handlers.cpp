@@ -131,7 +131,9 @@ std::vector<PackagedCtxVerb> ScanPackages() {
         std::string bytes;
         if (!ReadFileBytes(root + L"\\AppxManifest.xml", bytes)) continue;
         // Most packages declare no context menu: skip them without an XML parse.
-        if (bytes.find("fileExplorerContextMenus") == std::string::npos) continue;
+        if (bytes.find("fileExplorerContextMenus") == std::string::npos &&
+            bytes.find("CloudFilesContextMenus") == std::string::npos)
+            continue;
         IStream* stream = SHCreateMemStream(reinterpret_cast<const BYTE*>(bytes.data()),
                                             static_cast<UINT>(bytes.size()));
         if (!stream) continue;
@@ -636,6 +638,7 @@ std::vector<PackagedCtxVerb> ParsePackagedContextMenus(IStream* manifest, std::w
         return out;
     }
     UINT extension_depth = 0;   // depth of the context-menu Extension, 0 = outside
+    UINT cloud_files_depth = 0; // depth of CloudFilesContextMenus, 0 = outside
     UINT properties_depth = 0;
     bool capture_display = false;
     std::wstring item_type;
@@ -647,6 +650,9 @@ std::vector<PackagedCtxVerb> ParsePackagedContextMenus(IStream* manifest, std::w
             reader->GetLocalName(&local, nullptr);
             reader->GetDepth(&depth);
             const bool empty = reader->IsEmptyElement() != FALSE;
+            const bool parse_verb =
+                (extension_depth && Equals(local, L"Verb") && !item_type.empty()) ||
+                (cloud_files_depth && Equals(local, L"Verb"));
             if (Equals(local, L"Identity") && identity && identity->empty()) {
                 *identity = Attribute(reader, L"Name");
             } else if (Equals(local, L"Properties") && !empty && properties_depth == 0) {
@@ -657,9 +663,11 @@ std::vector<PackagedCtxVerb> ParsePackagedContextMenus(IStream* manifest, std::w
             } else if (Equals(local, L"Extension") && !empty && extension_depth == 0 &&
                        Equals(Attribute(reader, L"Category").c_str(), kContextMenuCategory)) {
                 extension_depth = depth;
+            } else if (Equals(local, L"CloudFilesContextMenus") && !empty && cloud_files_depth == 0) {
+                cloud_files_depth = depth;
             } else if (extension_depth && Equals(local, L"ItemType")) {
                 item_type = empty ? std::wstring() : Lower(Attribute(reader, L"Type"));
-            } else if (extension_depth && Equals(local, L"Verb") && !item_type.empty()) {
+            } else if (parse_verb) {
                 std::wstring clsid_attr = Attribute(reader, L"Clsid");
                 // Manifests usually write bare GUIDs; CLSIDFromString wants braces.
                 if (!clsid_attr.empty() && clsid_attr.front() != L'{')
@@ -678,9 +686,12 @@ std::vector<PackagedCtxVerb> ParsePackagedContextMenus(IStream* manifest, std::w
                     out.push_back(std::move(verb));
                     it = out.end() - 1;
                 }
-                if (std::find(it->item_types.begin(), it->item_types.end(), item_type) ==
-                    it->item_types.end())
+                if (cloud_files_depth) {
+                    it->cloud_files = true;
+                } else if (std::find(it->item_types.begin(), it->item_types.end(), item_type) ==
+                           it->item_types.end()) {
                     it->item_types.push_back(item_type);
+                }
             }
         } else if (node == XmlNodeType_Text && capture_display) {
             const wchar_t* text = nullptr;
@@ -690,6 +701,7 @@ std::vector<PackagedCtxVerb> ParsePackagedContextMenus(IStream* manifest, std::w
             reader->GetLocalName(&local, nullptr);
             reader->GetDepth(&depth);
             if (Equals(local, L"Extension") && depth == extension_depth) extension_depth = 0;
+            else if (Equals(local, L"CloudFilesContextMenus")) cloud_files_depth = 0;
             else if (Equals(local, L"ItemType")) item_type.clear();
             else if (Equals(local, L"Properties") && depth == properties_depth) properties_depth = 0;
             else if (Equals(local, L"DisplayName")) capture_display = false;

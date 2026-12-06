@@ -1,10 +1,11 @@
 #pragma once
-// cloud_sync_probe.h - "syncing" / "sync error" for the rows of a cloud folder
-// that are actually on screen. File attributes already say online-only / local
-// / always kept; only the sync engine knows about transfers and errors, and it
-// publishes that as System.StorageProviderState on the shell item. Reading it
-// is metadata only (Explorer does it for every visible item) and never
-// downloads content.
+// cloud_sync_probe.h - "syncing" / "sync error" and the provider's content
+// location for the rows of a cloud folder that are actually on screen. File
+// attributes say online-only / local / always kept for files; folders carry no
+// such bits, so the sync engine's System.StorageProviderState is the only
+// per-folder answer, and it also reports transfers and errors. Reading it is
+// metadata only (Explorer does it for every visible item) and never downloads
+// content.
 //
 // The renderer asks for the rows it draws; unknown or changed rows (path +
 // modified time) are queued to one background thread that exits when idle.
@@ -22,6 +23,14 @@
 
 namespace pulse::app {
 
+// One row's cached answer: the sync state for the badge and the raw provider
+// state behind it (STORAGEPROVIDERSTATE_*, which also names content location).
+struct CloudSyncInfo {
+    fs::CloudSync sync = fs::CloudSync::Idle;
+    uint32_t provider_state = 0;
+    bool known = false;
+};
+
 class CloudSyncProbe {
 public:
     using Query = std::function<uint32_t(const std::wstring& path)>; // raw STORAGEPROVIDERSTATE
@@ -37,7 +46,11 @@ public:
 
     // UI thread, per drawn row. Answers from the cache (Idle until known) and
     // queues the row when it is new, modified, or a syncing row due a re-read.
-    fs::CloudSync Lookup(const std::wstring& path, uint64_t modified, ULONGLONG now = GetTickCount64());
+    // LookupInfo also returns the raw provider state (content location).
+    CloudSyncInfo LookupInfo(const std::wstring& path, uint64_t modified,
+                             ULONGLONG now = GetTickCount64());
+    fs::CloudSync Lookup(const std::wstring& path, uint64_t modified,
+                         ULONGLONG now = GetTickCount64());
     uint64_t Revision() const;
 
     // Test hooks.
@@ -50,13 +63,14 @@ private:
     struct Entry {
         uint64_t modified = 0;
         fs::CloudSync state = fs::CloudSync::Idle;
+        uint32_t provider_state = 0;
         ULONGLONG checked = 0;
         bool queued = false;
         bool known = false;
     };
     void Enqueue(const std::wstring& path, Entry& entry);
     bool TakeOne(std::wstring& path, uint64_t& modified);
-    void Store(const std::wstring& path, uint64_t modified, fs::CloudSync state);
+    void Store(const std::wstring& path, uint64_t modified, uint32_t provider_state);
     void Worker();
 
     Query query_;

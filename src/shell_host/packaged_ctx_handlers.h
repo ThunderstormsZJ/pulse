@@ -20,6 +20,10 @@ struct PackagedCtxVerb {
     std::wstring name;                     // package display name (settings, slow reports)
     std::wstring verb_id;
     std::vector<std::wstring> item_types;  // lower-case: "*", "directory", "directory\background", ".txt"
+    // Cloud Files providers declare their sync-root submenu under
+    // desktop3:CloudFilesContextMenus, not windows.fileExplorerContextMenus.
+    // It applies to items inside the provider's sync root, not by item type.
+    bool cloud_files = false;
 };
 
 // Verbs of every installed package, cached until HKCR\PackagedCom\Package changes.

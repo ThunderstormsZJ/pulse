@@ -630,6 +630,7 @@ constexpr char kManifest[] = R"(<?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+         xmlns:desktop3="http://schemas.microsoft.com/appx/manifest/desktop/windows10/3"
          xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
          xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
          xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10">
@@ -668,6 +669,15 @@ constexpr char kManifest[] = R"(<?xml version="1.0" encoding="utf-8"?>
             <com:Class Id="0001DEAD-9BF7-4CFA-8A5C-DE8679340001" Path="x.dll" ThreadingModel="STA" />
           </com:SurrogateServer></com:ComServer>
         </com:Extension>
+        <desktop3:Extension Category="windows.cloudFiles">
+          <desktop3:CloudFiles>
+            <desktop3:CustomStateHandler Clsid="20000000-0000-0000-0000-000000000001" />
+            <desktop3:CloudFilesContextMenus>
+              <desktop3:Verb Id="FreeSpace" Clsid="3F8A7B2C-9D4E-5F6A-B1C2-D3E4F5A6B7C8" />
+              <desktop3:Verb Id="Bad" Clsid="not-a-guid" />
+            </desktop3:CloudFilesContextMenus>
+          </desktop3:CloudFiles>
+        </desktop3:Extension>
       </Extensions>
     </Application>
     <Application Id="Second">
@@ -699,10 +709,11 @@ void TestManifest() {
     if (stream) stream->Release();
     Check(identity == L"Bandizip.Shell" && display == L"Bandizip Shell",
           "manifest identity and package display name");
-    Check(verbs.size() == 3, "only context-menu verbs with valid CLSIDs are read");
+    Check(verbs.size() == 4, "only context-menu verbs with valid CLSIDs are read");
     const auto* one = Find(verbs, L"{0001dead-9bf7-4cfa-8a5c-de8679340001}");
     const auto* two = Find(verbs, L"{0001dead-9bf7-4cfa-8a5c-de8679340002}");
     const auto* txt = Find(verbs, L"{9f156763-7844-4dc4-b2b1-901f640f5155}");
+    const auto* cloud = Find(verbs, L"{3f8a7b2c-9d4e-5f6a-b1c2-d3e4f5a6b7c8}");
     Check(one && one->verb_id == L"Cmd1" && one->item_types.size() == 2 &&
               one->item_types[0] == L"*" && one->item_types[1] == L"directory",
           "item types merge per CLSID");
@@ -710,6 +721,11 @@ void TestManifest() {
           "braced CLSID and background type");
     Check(txt && txt->item_types.size() == 1 && txt->item_types[0] == L".txt",
           "extensions from later applications, lower-cased");
+    Check(cloud && cloud->cloud_files && cloud->verb_id == L"FreeSpace" &&
+              cloud->item_types.empty(),
+          "cloud-files provider submenu read without item types");
+    Check(one && two && txt && !one->cloud_files && !two->cloud_files && !txt->cloud_files,
+          "file explorer verbs stay distinct from cloud-files verbs");
     Check(!Find(verbs, L"{11111111-1111-1111-1111-111111111111}"),
           "file type association verbs ignored");
     Check(ParsePackagedContextMenus(nullptr, nullptr, nullptr).empty(), "null stream is safe");

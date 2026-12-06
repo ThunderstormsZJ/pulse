@@ -136,14 +136,18 @@ static CloudLook CloudLookFor(const ListEntryView& entry, const Theme& theme) {
     // The probe caches by a stamp; folding the attributes in makes 始终保留 /
     // 释放空间 (attributes only, mtime unchanged) ask the sync engine again.
     const uint64_t stamp = entry.modified_value ^ (static_cast<uint64_t>(entry.attrs) * 0x9E3779B97F4A7C15ull);
-    switch (app::CloudSyncProbe::Instance().Lookup(entry.path, stamp)) {
+    const app::CloudSyncInfo info = app::CloudSyncProbe::Instance().LookupInfo(entry.path, stamp);
+    switch (info.sync) {
     case fs::CloudSync::Syncing:
         return {L"\xE895", HexColor(dark ? 0x6CB4F0 : 0x3B82C4), l10n::Get(l10n::StringId::CloudStateSyncing)};
     case fs::CloudSync::Error:
         return {L"\xE7BA", HexColor(dark ? 0xF5A06B : 0xC2410C), l10n::Get(l10n::StringId::CloudStateError)};
     default: break;
     }
-    const fs::CloudState state = fs::CloudStateFromAttrs(entry.attrs);
+    fs::CloudState state = fs::CloudStateFromAttrs(entry.attrs);
+    // The provider's own location answer also covers folders, whose attributes
+    // do not carry the recall bits of their online-only contents.
+    if (info.known) fs::CloudStateFromProviderState(info.provider_state, &state);
     return {CloudStateGlyph(state), CloudStateInk(state, theme), CloudStateLabel(state)};
 }
 

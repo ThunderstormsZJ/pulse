@@ -2,6 +2,7 @@
 #include "ctx_menu_icon.h"
 #include "packaged_ctx_handlers.h"
 
+#include "../app/cloud_roots.h"
 #include "../common/path_utils.h"
 #include "../common/shell_id.h"
 #include "../ipc/ctx_menu_util.h"
@@ -296,8 +297,19 @@ void AddPackagedHandlers(bool background, const std::wstring& path,
                          std::unordered_set<std::wstring>& seen,
                          const std::vector<std::wstring>& disabled) {
     const std::vector<std::wstring> types = PackagedItemTypesFor(background, path);
+    // Cloud Files providers contribute a sync-root submenu through
+    // desktop3:CloudFilesContextMenus. The data-object default menu supplies
+    // it for files and sync roots but not for ordinary folders inside a root,
+    // so those providers are queried directly; IExplorerCommand::GetState
+    // hides them for items outside the provider's sync root.
+    const bool cloud_root = !background &&
+        !pulse::app::CloudProviderLabelForPath(path).empty();
     for (const auto& verb : PackagedContextMenuVerbs()) {
-        if (!PackagedVerbMatches(verb, types)) continue;
+        if (verb.cloud_files) {
+            if (!cloud_root) continue;
+        } else if (!PackagedVerbMatches(verb, types)) {
+            continue;
+        }
         if (!seen.insert(verb.clsid_text).second) continue;
         if (IsDisabledHandler(verb.clsid_text, disabled)) continue;
         CtxHandlerDesc desc;

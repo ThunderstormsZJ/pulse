@@ -25,6 +25,7 @@
 // composing: [FAIL]). The menu has no row cap.
 #include "../shell_host/ctx_handlers.h"
 #include "../shell_host/ctx_menu_icon.h"
+#include "../shell_host/packaged_ctx_handlers.h"
 #include <fstream>
 #include "../shell_host/isolated_start_pin.h"
 #include "../app/shell_verbs.h"
@@ -515,6 +516,16 @@ void ProbePath(const std::wstring& path, bool extended) {
     std::vector<Row> kept;
     std::vector<pulse::ops::ShellMenuItem> kept_items; // host-shaped, for --display
     std::vector<Row> exposed;
+    // Host parity: packaged verbs that only repeat classic rows are folded
+    // (shell_host's collect_items drops the whole handler).
+    std::vector<std::wstring> classic_rows;
+    for (const auto& worker : workers) {
+        if (!worker || worker->desc.explorer_command ||
+            WaitForSingleObject(worker->done, 0) != WAIT_OBJECT_0)
+            continue;
+        for (const auto& item : worker->kept)
+            if (!item.has_children && !item.text.empty()) classic_rows.push_back(item.text);
+    }
     int over_budget = 0;
     int hung = 0;
     ULONGLONG slowest = 0;
@@ -549,6 +560,15 @@ void ProbePath(const std::wstring& path, bool extended) {
                 native_send_to.size() - 1, slot_only.size(), native_only.size());
             for (const auto& text : slot_only) Out(L"    slot only: %ls\n", text.c_str());
             for (const auto& text : native_only) Out(L"    native only: %ls\n", text.c_str());
+        }
+        if (worker->desc.explorer_command) {
+            std::vector<std::wstring> packaged_rows;
+            for (const auto& item : rows)
+                if (!item.has_children && !item.text.empty()) packaged_rows.push_back(item.text);
+            if (pulse::shell::PackagedRowsDuplicate(packaged_rows, classic_rows)) {
+                Out(L"  folded as duplicate of classic rows\n");
+                rows.clear();
+            }
         }
         for (const auto& item : rows) {
             pulse::ops::ShellMenuItem shell_item;
