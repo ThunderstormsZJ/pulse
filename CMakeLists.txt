@@ -1456,13 +1456,14 @@ add_executable(pulse_app_controllers_test
     src/app/last_tab_close.cpp
     src/app/startup_launch.cpp
     src/ui/view_layout.cpp
+    src/fs/fs_enum.cpp
     src/index/index_client.cpp
     src/index/index_purge.cpp
     src/index/network_agent_client.cpp)
 target_compile_definitions(pulse_app_controllers_test PRIVATE PULSE_INTEGRATION_TEST=1)
 target_include_directories(pulse_app_controllers_test PRIVATE "${CMAKE_BINARY_DIR}/generated")
 target_link_libraries(pulse_app_controllers_test PRIVATE
-    user32 shell32 ole32 uuid advapi32 shlwapi version pulse_localization pulse_runtime_log bcrypt winhttp)
+    user32 shell32 ole32 uuid advapi32 shlwapi version netapi32 pulse_localization pulse_runtime_log bcrypt winhttp)
 
 # Shell-only operations (recycle bin, Explorer verbs) go through pulse_shell.exe.
 # Copy/move use the in-process scheduler plus CopyFile2.
