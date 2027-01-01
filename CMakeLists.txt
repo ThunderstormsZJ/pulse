@@ -890,6 +890,11 @@ if(PULSE_APP_SOURCES)
     target_link_options(pulse PRIVATE /MANIFEST:NO)
 # pulse.map resolves --hang-watch stack RVAs (Release builds carry no PDB).
 target_link_options(pulse PRIVATE /MAP)
+if(PULSE_WITH_SELFTEST)
+    # The embedded --selftest suite's large TestDetailsPreviewInteraction frame
+    # exceeds the default 1 MB stack in CI.
+    target_link_options(pulse PRIVATE /STACK:16777216)
+endif()
     target_link_libraries(pulse PRIVATE
         d3d11 d2d1 dwrite dxgi dcomp dwmapi shcore ole32 shell32 uuid comctl32 advapi32 shlwapi version windowscodecs gdi32 netapi32 mpr bcrypt pulse_crash_reporter)
     target_link_libraries(pulse PRIVATE propsys oleaut32)  # shell_window_registry.cpp

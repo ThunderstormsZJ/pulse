@@ -1052,10 +1052,10 @@ bool TestToolbarApps() {
         const auto row = MakeToolbarLayout(1600, 1, 46, 8, 96, 224, 0, 0, 0, 34, 34, 0, SelectionChipSpan(1, 60, 6));
         const auto sel = MakeToolbarSelectionChip(row, 1, 60, 6);
         const auto shown = [](const D2D1_RECT_F& r) { return r.right > r.left; };
-        ok &= Report("selection chip: the count, 6 actions, then pin to, more and clear",
+        ok &= Report("selection chip: the count, 6 actions, then more and clear",
             shown(sel.label) && shown(sel.buttons[5]) && sel.buttons[0].left > sel.label.right &&
-            sel.buttons[kSelChipPin].left > sel.buttons[5].right &&
-            sel.buttons[kSelChipMore].left > sel.buttons[kSelChipPin].right &&
+            !shown(sel.buttons[kSelChipPin]) &&
+            sel.buttons[kSelChipMore].left > sel.buttons[5].right &&
             sel.buttons[kSelChipClear].left > sel.buttons[kSelChipMore].right &&
             sel.chip.right >= sel.buttons[kSelChipClear].right);
         ok &= Report("toolbar: a separator opens a gap before its pin, drawn only there",
@@ -2605,7 +2605,8 @@ int wmain(int argc, wchar_t** argv) {
     completed_task.ok = false;
     task_effect = settings.CompleteTask(completed_task, true);
     passed &= Report("settings completion owns operation error text",
-        !task_effect.refresh_index && settings.error() == L"无法移除服务器文件夹。");
+        !task_effect.refresh_index &&
+        settings.error() == pulse::l10n::Get(pulse::l10n::StringId::SettingsRemoveServerError));
 
     pulse::index::IndexClient index_client;
     pulse::index::NetworkAgentClient network_client;

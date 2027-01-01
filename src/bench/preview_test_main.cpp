@@ -344,7 +344,12 @@ bool WriteBmpRgb(const std::wstring& path, uint32_t width, uint32_t height) {
 bool WriteEmfFixture(const std::wstring& path) {
     HDC reference = GetDC(nullptr);
     if (!reference) return false;
-    const RECT frame{0, 0, 200, 100};
+    // The frame is in 0.01 mm units; match the reference device's pixel size so
+    // the 200x100 device-pixel drawing below stays inside the picture frame.
+    const int dpi_x = GetDeviceCaps(reference, LOGPIXELSX);
+    const int dpi_y = GetDeviceCaps(reference, LOGPIXELSY);
+    const RECT frame{0, 0, MulDiv(200, 2540, dpi_x > 0 ? dpi_x : 96),
+                          MulDiv(100, 2540, dpi_y > 0 ? dpi_y : 96)};
     HDC dc = CreateEnhMetaFileW(reference, path.c_str(), &frame, L"Pulse preview test\0");
     ReleaseDC(nullptr, reference);
     if (!dc) return false;

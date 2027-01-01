@@ -5374,8 +5374,14 @@ void MainRenderer::DrawTaskPill(const WindowViewModel& vm, const D2D1_RECT_F& ar
         ? MeasureTextWidth(factory, fmt, resume_label) + action_pad * 2.0f : 0.0f;
     // Keep room for a readable summary before optional actions. On a
     // narrow strip the primary pill still opens details and those actions.
-    const float label_reserve = !compact && !vm.status.task_text.empty() ? 72.0f : 0.0f;
-    const float action_budget = std::max(0.0f, area.right - area.left - (44.0f + label_reserve) * scale_);
+    float label_reserve = !compact && !vm.status.task_text.empty() ? 72.0f : 0.0f;
+    float action_budget = std::max(0.0f, area.right - area.left - (44.0f + label_reserve) * scale_);
+    // A paused operation's 继续 action outranks the summary text: narrow strips
+    // drop the label reserve before they drop the resume target.
+    if (resume_w > action_budget) {
+        label_reserve = 0.0f;
+        action_budget = std::max(0.0f, area.right - area.left - 44.0f * scale_);
+    }
     if (undo_w + open_w + resume_w > action_budget) undo_w = 0.0f;
     if (open_w + resume_w > action_budget) open_w = 0.0f;
     if (resume_w > action_budget) resume_w = 0.0f;

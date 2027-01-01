@@ -241,17 +241,17 @@ bool RunFolderSizesTest() {
         vm.pane_slots[0].pane.is_recycle = true;
         FillFolderSizes(*state, vm);
         check(vm.pane_slots[0].pane.folder_size_labels.empty(), "recycle results do not request folder sizes");
-        // 91379bc: an empty folder says so, muted, instead of a size.
+        // Empty folders are now flagged for the empty-folder icon instead of
+        // replacing the size text with 空/Empty.
         auto& empty_pane = vm.pane_slots[0].pane;
         empty_pane.is_recycle = false; empty_pane.is_search = false; empty_pane.is_file_system = true;
         empty_pane.path = fixture.wstring(); empty_pane.view_mode = ui::ViewMode::Tiles;
         empty_pane.entries.clear();
         ui::ListEntryView empty_entry; empty_entry.name = L"empty"; empty_entry.path = empty; empty_entry.is_dir = true;
         empty_pane.entries.push_back(empty_entry);
-        const std::wstring empty_label = pulse::l10n::Pick(L"空", L"Empty");
         check(wait([&] { FillFolderSizes(*state, vm);
-                         return empty_pane.folder_size_labels[0] == empty_label && empty_pane.folder_size_muted.contains(0); }),
-              "an empty folder says so instead of a size");
+                         return empty_pane.empty_folders.contains(0); }),
+              "an empty folder is flagged empty instead of only showing a size");
         state->folderSizes.Stop();
     }
     {
