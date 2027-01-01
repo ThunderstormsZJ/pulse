@@ -198,9 +198,13 @@ bool RunOperationToastTest() {
             "collision preserves both files and their contents");
         state->operationWindow.reset();
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+        state->hwnd = nullptr;
+        // Release the D3D/DComp compositor while the owner window still exists;
+        // releasing composition targets after DestroyWindow crashes on some CI
+        // virtual display drivers.
+        state.reset();
     }
     if (hwnd) DestroyWindow(hwnd);
-    state->hwnd = nullptr;
     UnregisterClassW(wc.lpszClassName, wc.hInstance);
     l10n::SetLanguage(L"zh-CN");
     std::filesystem::remove(source);
