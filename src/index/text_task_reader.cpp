@@ -231,16 +231,16 @@ bool Stable(HANDLE file, const std::wstring& path, const BY_HANDLE_FILE_INFORMAT
 struct TaskTextLiteralReader::Impl {
     LiteralPattern pattern;
     std::vector<uint8_t> bytes;
-    Decoder primary, fallback;
+    Decoder primary, fallback, ansi;
     LiteralWindow utf16;
     std::wstring wide;
     Impl(std::wstring_view needle, bool case_sensitive)
-        : pattern{std::wstring(needle), case_sensitive}, primary(pattern), fallback(pattern), utf16{pattern} {}
+        : pattern{std::wstring(needle), case_sensitive}, primary(pattern), fallback(pattern), ansi(pattern), utf16{pattern} {}
     void Release() {
         std::vector<uint8_t>().swap(bytes);
         std::vector<wint_t>().swap(pattern.folded_needle);
         std::wstring().swap(wide);
-        primary.Release(); fallback.Release(); utf16.Release();
+        primary.Release(); fallback.Release(); ansi.Release(); utf16.Release();
     }
 };
 TaskTextLiteralReader::TaskTextLiteralReader(std::wstring_view needle, bool case_sensitive)
@@ -300,9 +300,13 @@ bool TaskTextLiteralReader::Read(const std::wstring& path, uint64_t maximum_byte
     impl_->pattern.Prepare();
     auto& primary = impl_->primary;
     auto& fallback = impl_->fallback;
+    auto& ansi = impl_->ansi;
     auto& utf16 = impl_->utf16;
     primary.Reset(page, MB_ERR_INVALID_CHARS);
-    fallback.Reset(GetACP(), 0);
+    // Auto: UTF-8, then strict GB18030 (legacy CJK text regardless of the
+    // Windows system code page), then the lenient ANSI code page.
+    fallback.Reset(54936, MB_ERR_INVALID_CHARS);
+    ansi.Reset(GetACP(), 0);
     utf16.Reset();
     bool first = true, little = false, big = false, auto_fallback = encoding == text::Encoding::Auto;
     const LiteralWindow* selected = nullptr;
@@ -351,18 +355,31 @@ bool TaskTextLiteralReader::Read(const std::wstring& path, uint64_t maximum_byte
             // At EOF a valid primary decoding is authoritative. The Auto
             // fallback cannot change this result, so do not decode it again.
             if (final && primary.valid) { selected = &primary.match; break; }
-            if (auto_fallback) fallback.Append(block + offset, read - offset, final);
+            if (auto_fallback) {
+                fallback.Append(block + offset, read - offset, final);
+                ansi.Append(block + offset, read - offset, final);
+            }
             if (!primary.valid && !auto_fallback) return fail(ERROR_BAD_FORMAT);
             // Auto's encoding decision depends on the unread suffix. An early
-            // result is safe only when both possible decodings show the same hit.
-            if (auto_fallback && fallback.valid && fallback.match.Ready() &&
-                (!primary.valid || (primary.match.Ready() && primary.match.body == fallback.match.body &&
-                                    primary.match.skipped_lines == fallback.match.skipped_lines))) {
-                selected = &fallback.match; break;
+            // result is safe only when every still-valid decoding shows the
+            // same hit as the one that would currently win.
+            if (auto_fallback) {
+                const Decoder* chosen = primary.valid ? &primary :
+                    (fallback.valid ? &fallback : (ansi.valid ? &ansi : nullptr));
+                const auto agrees = [](const Decoder& other, const Decoder& winner) {
+                    return !other.valid || (other.match.Ready() && other.match.body == winner.match.body &&
+                                            other.match.skipped_lines == winner.match.skipped_lines);
+                };
+                if (chosen && chosen->match.Ready() && agrees(primary, *chosen) &&
+                    agrees(fallback, *chosen) && agrees(ansi, *chosen)) {
+                    selected = &chosen->match;
+                    break;
+                }
             }
             if (final) {
                 if (primary.valid) selected = &primary.match;
                 else if (auto_fallback && fallback.valid) selected = &fallback.match;
+                else if (auto_fallback && ansi.valid) selected = &ansi.match;
                 else return fail(ERROR_BAD_FORMAT);
             }
         }
