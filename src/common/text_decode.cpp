@@ -71,9 +71,16 @@ bool Decode(const std::vector<uint8_t>& bytes, std::wstring& output, Encoding en
     DWORD flags = MB_ERR_INVALID_CHARS;
     int chars = MultiByteToWideChar(code_page, flags, raw, raw_size, nullptr, 0);
     if (chars <= 0 && encoding == Encoding::Auto && offset == 0) {
-        code_page = CP_ACP;
-        flags = 0;
+        // Not UTF-8. Legacy CJK text is commonly GB18030/GBK regardless of the
+        // Windows system code page, so try strict GB18030 before the ANSI page.
+        code_page = 54936;
+        flags = MB_ERR_INVALID_CHARS;
         chars = MultiByteToWideChar(code_page, flags, raw, raw_size, nullptr, 0);
+        if (chars <= 0) {
+            code_page = CP_ACP;
+            flags = 0;
+            chars = MultiByteToWideChar(code_page, flags, raw, raw_size, nullptr, 0);
+        }
     }
     if (chars <= 0) return false;
     output.resize(chars);
